@@ -7,17 +7,25 @@ const { parseDocument } = require('../services/documentParser');
 const { analyzeResumeDeterministic, validateResumeDocument } = require('../services/atsEngine');
 const emailService = require('../services/emailService');
 
-// Helper: generate signed download URL for raw authenticated Cloudinary assets
+// Helper: generate signed inline view/download URL for raw Cloudinary assets
+// (Cloudinary free-tier accounts restrict unauthenticated raw/upload PDF delivery with 401 ACL failure)
 const getSignedResumeUrl = (rawUrl, fileName) => {
     if (!rawUrl) return rawUrl;
-    if (rawUrl.includes('raw/authenticated') && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+    const isCloudinaryCreds = Boolean(
+        process.env.CLOUDINARY_URL ||
+        (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)
+    );
+    if (rawUrl.includes('cloudinary.com') && (rawUrl.includes('raw/authenticated') || rawUrl.includes('raw/upload')) && isCloudinaryCreds) {
         try {
+            const deliveryType = rawUrl.includes('raw/authenticated') ? 'authenticated' : 'upload';
             const matches = rawUrl.match(/resumes\/[^?#]+/);
             const publicId = matches ? decodeURIComponent(matches[0]) : `resumes/${fileName}`;
-            const ext = path.extname(publicId || fileName || '').replace('.', '').toLowerCase() || 'pdf';
-            return cloudinary.utils.private_download_url(publicId, ext, {
+            const hasExt = /\.[a-z0-9]{2,5}$/i.test(publicId || '');
+            const fallbackExt = path.extname(fileName || '').replace('.', '').toLowerCase() || 'pdf';
+            return cloudinary.utils.private_download_url(publicId, hasExt ? '' : fallbackExt, {
                 resource_type: 'raw',
-                type: 'authenticated',
+                type: deliveryType,
+                attachment: false, // Render inline in mobile & desktop browsers
                 expires_at: Math.floor(Date.now() / 1000) + 7200 // 2 hours validity
             });
         } catch (e) {
@@ -244,7 +252,9 @@ const uploadResume = asyncHandler(async (req, res) => {
             console.error('[EmailService] Failed to send ATS Report Ready email:', err.message);
         });
 
-        res.status(201).json(resume);
+        const responseResume = resume.toObject();
+        responseResume.resumeUrl = getSignedResumeUrl(resume.resumeUrl, resume.fileName);
+        res.status(201).json(responseResume);
     } else {
         res.status(400);
         throw new Error('Invalid resume data');

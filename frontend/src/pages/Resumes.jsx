@@ -389,31 +389,39 @@ const Resumes = () => {
         }
     };
 
-    const handleOpenFile = async (e, resume) => {
-        if (e) e.preventDefault();
-        // 1. If already a valid signed Cloudinary URL or public raw upload URL, open directly
-        if (resume.resumeUrl && (resume.resumeUrl.includes('api.cloudinary.com') || resume.resumeUrl.includes('/raw/upload/'))) {
-            window.open(resume.resumeUrl, '_blank', 'noopener,noreferrer');
-            return;
-        }
-
-        // 2. Fetch fresh signed URL from backend
-        try {
-            const resumeId = resume.id || resume._id;
-            const { data } = await api.get(`/api/resumes/${resumeId}/file?json=true`);
-            if (data && data.url) {
-                window.open(data.url, '_blank', 'noopener,noreferrer');
-                return;
+    const getStoredToken = () => {
+        let token = sessionStorage.getItem('token') || localStorage.getItem('token');
+        if (!token) {
+            const rawUser = sessionStorage.getItem('userInfo') || localStorage.getItem('userInfo');
+            if (rawUser) {
+                try {
+                    token = JSON.parse(rawUser)?.token;
+                } catch {
+                    token = null;
+                }
             }
-        } catch (err) {
-            console.warn('Could not fetch signed url, trying direct redirect:', err);
         }
+        return token;
+    };
 
-        // 3. Fallback: open via backend file route with auth token
-        const token = sessionStorage.getItem('token') || (sessionStorage.getItem('userInfo') ? JSON.parse(sessionStorage.getItem('userInfo')).token : null) || localStorage.getItem('token');
+    const getViewableResumeUrl = (resume) => {
+        if (!resume) return '';
+        if (resume.resumeUrl && resume.resumeUrl.includes('api.cloudinary.com/v1_1/')) {
+            return resume.resumeUrl;
+        }
+        const token = getStoredToken();
         const baseUrl = api.defaults.baseURL || '';
-        const fileUrl = `${baseUrl}/api/resumes/${resume.id || resume._id}/file?token=${encodeURIComponent(token || '')}`;
-        window.open(fileUrl, '_blank', 'noopener,noreferrer');
+        const resumeId = resume.id || resume._id;
+        return `${baseUrl}/api/resumes/${resumeId}/file?token=${encodeURIComponent(token || '')}`;
+    };
+
+    const handleOpenFile = (e, resume) => {
+        if (e) e.preventDefault();
+        // Synchronously open signed Cloudinary URL or backend proxy URL to prevent mobile popup blocking
+        const url = getViewableResumeUrl(resume);
+        if (url) {
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
     };
 
     const triggerFileSelect = () => {
@@ -591,7 +599,7 @@ const Resumes = () => {
 
                                         {resume.resumeUrl ? (
                                             <a
-                                                href={resume.resumeUrl}
+                                                href={getViewableResumeUrl(resume)}
                                                 onClick={(e) => handleOpenFile(e, resume)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
