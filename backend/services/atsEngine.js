@@ -654,6 +654,106 @@ function generateBulletFixSuggestions(text = '') {
 }
 
 /**
+ * Deterministically validates whether an uploaded document is an actual Resume/CV
+ * vs unrelated content (study notes, exam answers, textbooks, invoices, reports).
+ */
+function validateResumeDocument(resumeText = '', filename = '', wordCount = 0) {
+    const normalizedText = cleanText(resumeText);
+    const lowerText = normalizedText.toLowerCase();
+    const lowerFile = String(filename || '').toLowerCase();
+
+    const sections = detectSections(normalizedText);
+    const sectionCount = Object.values(sections).filter(Boolean).length;
+
+    const extraSectionMatches = normalizedText.match(
+        /^\s*(?:certifications?|achievements?|internships?|publications?|awards?|extracurriculars?|career\s+objective|objective|curriculum\s+vitae|resume|core\s+competencies|technical\s+proficiency|volunteer\s+experience)\s*[:\-–]?$/gim
+    ) || [];
+    const totalResumeSections = sectionCount + Math.min(2, extraSectionMatches.length);
+
+    const contacts = extractContacts(normalizedText);
+    const hasEmailOrPhone = Boolean(contacts.email || contacts.phone);
+    const hasProfileLinks = Boolean(contacts.links.linkedIn || contacts.links.github);
+
+    const careerMatches = lowerText.match(
+        /\b(b\.?tech|b\.?e\.?|b\.?s\.?|m\.?tech|m\.?s\.?|bca|mca|mba|bachelor|master|university|college|institute|cgpa|gpa|internship|intern|software\s+engineer|developer|full\s+stack|frontend|backend|work\s+history|career|employment|graduated|present)\b/g
+    ) || [];
+    const uniqueCareerTerms = new Set(careerMatches).size;
+
+    const academicNotePatterns = [
+        /\bunit\s*[-–:]?\s*(?:\d+|ii|iii|iv|v|vi)\b/i,
+        /\bmodule\s*[-–:]?\s*(?:\d+|ii|iii|iv|v)\b/i,
+        /\bchapter\s*[-–:]?\s*\d+\b/i,
+        /(?:^|\n)\s*(?:q\.?\s*\d+[\).:\s]|question\s*#?\s*\d+|ans(?:wer)?\s*[:.\-]\s)/i,
+        /\b(?:part\s*[-–:]?\s*[abc]\b|short\s+answer|long\s+answer|max(?:imum)?\s+marks|important\s+questions?|question\s+bank|lecture\s+notes|study\s+notes|exam\s+answers|syllabus)\b/i,
+        /\b(?:explain\s+in\s+detail|differentiate\s+between|define\s+the\s+following|what\s+is\s+(?:the\s+)?difference\s+between)\b/i
+    ];
+    const academicHits = academicNotePatterns.filter(rx => rx.test(normalizedText)).length;
+
+    const nonResumeDocPatterns = [
+        /\b(?:invoice\s*(?:no|number|#)|tax\s+invoice|bill\s+to|ship\s+to|subtotal|grand\s+total|balance\s+due|payment\s+due)\b/i,
+        /\b(?:table\s+of\s+contents|bibliography|hall\s+ticket|admit\s+card|bank\s+statement|boarding\s+pass)\b/i
+    ];
+    const otherDocHits = nonResumeDocPatterns.filter(rx => rx.test(normalizedText)).length;
+
+    const nonResumeFileRegex = /(notes?|study|exam|answers?|assignment|syllabus|lecture|slides?|chapter|textbook|question[_\s-]?bank|invoice|receipt|bill|hall[_\s-]?ticket|manual|report)/i;
+    const isNonResumeFilename = nonResumeFileRegex.test(lowerFile);
+
+    // Scanned / nearly empty files (< 20 words)
+    if (wordCount < 20) {
+        if (isNonResumeFilename && totalResumeSections === 0 && !hasEmailOrPhone) {
+            return {
+                isResume: false,
+                detectedType: 'non-resume file',
+                reason: `Cannot score "${filename}" because it appears to be study notes, exam content, or a report rather than a resume. Please upload a valid Resume or CV.`
+            };
+        }
+        return { isResume: true, detectedType: 'resume_or_scan' };
+    }
+
+    if (academicHits >= 2 && totalResumeSections < 2) {
+        return {
+            isResume: false,
+            detectedType: 'study notes / exam answers',
+            reason: 'This document appears to be study notes or exam Q&As rather than a resume. ATS scoring only works on actual resumes/CVs.'
+        };
+    }
+
+    if (otherDocHits >= 1 && totalResumeSections < 2) {
+        return {
+            isResume: false,
+            detectedType: 'invoice / report / general document',
+            reason: 'This document appears to be a general report, invoice, or reference file rather than a resume. Please upload your actual resume.'
+        };
+    }
+
+    if (isNonResumeFilename && totalResumeSections < 2 && !(hasEmailOrPhone && uniqueCareerTerms >= 3)) {
+        return {
+            isResume: false,
+            detectedType: 'non-resume document',
+            reason: `"${filename}" does not contain standard resume sections (Experience, Education, Skills, Contact Info). Please upload your actual resume.`
+        };
+    }
+
+    if (wordCount >= 45 && totalResumeSections === 0 && !hasEmailOrPhone && !hasProfileLinks && uniqueCareerTerms < 2) {
+        return {
+            isResume: false,
+            detectedType: 'non-resume document',
+            reason: 'No resume structure (Experience, Education, Skills, or Contact Info) was detected in this file. Please upload a real Resume or CV.'
+        };
+    }
+
+    if (wordCount >= 45 && academicHits >= 1 && totalResumeSections === 0) {
+        return {
+            isResume: false,
+            detectedType: 'study notes / academic document',
+            reason: 'This document appears to contain academic notes or coursework rather than a resume. Please upload a valid Resume or CV.'
+        };
+    }
+
+    return { isResume: true, detectedType: 'resume' };
+}
+
+/**
  * Main deterministic score runner.
  * Computes:
  * - Resume Health (0-100)
@@ -719,5 +819,6 @@ module.exports = {
     computeResumeHealth,
     computeJobMatch,
     generateBulletFixSuggestions,
+    validateResumeDocument,
     analyzeResumeDeterministic
 };

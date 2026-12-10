@@ -11,6 +11,7 @@ const {
     detectBuzzwords,
     computeResumeHealth,
     computeJobMatch,
+    validateResumeDocument,
     analyzeResumeDeterministic
 } = require('../services/atsEngine');
 
@@ -131,6 +132,38 @@ runTest('Bullet quality engine generates actionable rewrite suggestions for weak
     const result = analyzeResumeDeterministic(weakResumeText, '', [], 120, 1);
     assert.ok(result.bulletFixes.length > 0, 'Should generate bullet fix suggestions for weak bullets');
     assert.ok(result.bulletFixes[0].suggestion.length > result.bulletFixes[0].original.length, 'Suggested bullet should be more descriptive and quantified');
+});
+
+// TEST 7: Non-Resume Document Rejection Guard
+runTest('Validates real resumes and rejects study notes, exam answers, and non-resume PDFs', () => {
+    const validSenior = validateResumeDocument(seniorResumeText, 'Senior_Resume.pdf', 380);
+    assert.strictEqual(validSenior.isResume, true, 'Senior resume must pass validation');
+
+    const validWeak = validateResumeDocument(weakResumeText, 'Resume.pdf', 120);
+    assert.strictEqual(validWeak.isResume, true, 'Weak resume must pass validation');
+
+    const cnsNotesText = `
+        Unit 1: Cryptography and Network Security
+        Q1. Explain symmetric vs asymmetric encryption and SQL injection prevention in CSS3 web apps.
+        Answer: Symmetric encryption uses a single shared secret key while asymmetric uses public/private keys.
+        Part A - Short Answer Questions (10 Marks)
+        Unit 2: Firewalls and Intrusion Detection Systems
+    `;
+    const rejectedByNameAndContent = validateResumeDocument(cnsNotesText, 'CNS_Exam_Answers_Study_Notes.pdf', 60);
+    assert.strictEqual(rejectedByNameAndContent.isResume, false, 'Study notes PDF must be rejected');
+
+    const rejectedGenericName = validateResumeDocument(cnsNotesText, 'notes_copy.pdf', 60);
+    assert.strictEqual(rejectedGenericName.isResume, false, 'Study notes disguised under generic filename must be rejected');
+
+    const invoiceText = `
+        TAX INVOICE
+        Invoice Number: INV-2026-0091
+        Bill To: Acme Enterprises Pvt Ltd
+        Subtotal: $450.00
+        Balance Due: $495.00
+    `;
+    const rejectedInvoice = validateResumeDocument(invoiceText, 'document.pdf', 35);
+    assert.strictEqual(rejectedInvoice.isResume, false, 'Invoices must be rejected');
 });
 
 console.log('\n======================================================');

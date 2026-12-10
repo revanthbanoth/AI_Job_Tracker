@@ -4,7 +4,7 @@ const cloudinary = require('../utils/cloudinary');
 const fs = require('fs');
 const path = require('path');
 const { parseDocument } = require('../services/documentParser');
-const { analyzeResumeDeterministic } = require('../services/atsEngine');
+const { analyzeResumeDeterministic, validateResumeDocument } = require('../services/atsEngine');
 const emailService = require('../services/emailService');
 
 // Helper: generate signed download URL for raw authenticated Cloudinary assets
@@ -97,6 +97,13 @@ const uploadResume = asyncHandler(async (req, res) => {
 
     // Parse the document content and inspect for structural layout anomalies
     const parsedDoc = await parseDocument(uploadedFile.buffer, uploadedFile.mimetype, uploadedFile.originalname);
+
+    // Reject non-resume documents (study notes, exam answers, invoices, reports, etc.)
+    const docValidation = validateResumeDocument(parsedDoc.text, uploadedFile.originalname, parsedDoc.wordCount);
+    if (!docValidation.isResume) {
+        res.status(400);
+        throw new Error(docValidation.reason || 'This file does not appear to be a resume. Please upload a valid PDF or Word resume.');
+    }
 
     // Run pure deterministic ATS Resume Health engine
     const atsResult = analyzeResumeDeterministic(

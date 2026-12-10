@@ -673,17 +673,21 @@ const Resumes = () => {
                         </div>
                     )}
 
-                    {/* Inline Error Banner with Retry */}
+                    {/* Inline Error Banner with Choose File / Retry */}
                     {uploadError && (
                         <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3.5 text-xs text-red-600 dark:text-red-400 flex flex-col gap-2.5 animate-shake">
                             <div className="flex items-start gap-2">
                                 <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-500" />
-                                <div className="flex-1">
-                                    <p className="font-semibold text-text">Upload issue</p>
-                                    <p className="mt-0.5 text-muted leading-relaxed">{uploadError}</p>
+                                <div className="flex-1 min-w-0">
+                                    <p className="font-semibold text-text">
+                                        {uploadError.toLowerCase().includes('resume') || uploadError.toLowerCase().includes('format') || uploadError.toLowerCase().includes('study notes')
+                                            ? 'Not a valid resume document'
+                                            : 'Upload issue'}
+                                    </p>
+                                    <p className="mt-0.5 text-muted leading-relaxed [overflow-wrap:anywhere]">{uploadError}</p>
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-2 pt-1 border-t border-red-500/15">
+                            <div className="flex flex-wrap justify-end gap-2 pt-1 border-t border-red-500/15">
                                 <button
                                     type="button"
                                     onClick={() => setUploadError(null)}
@@ -693,11 +697,20 @@ const Resumes = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={handleUpload}
-                                    className="px-3 py-1.5 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-warm transition-colors cursor-pointer text-xs"
+                                    onClick={triggerFileSelect}
+                                    className="px-3 py-1.5 bg-card border border-border text-text font-semibold rounded-lg hover:bg-card-subtle transition-colors cursor-pointer text-xs"
                                 >
-                                    Retry Upload
+                                    Choose Different File
                                 </button>
+                                {!uploadError.toLowerCase().includes('resume') && !uploadError.toLowerCase().includes('study notes') && (
+                                    <button
+                                        type="button"
+                                        onClick={handleUpload}
+                                        className="px-3 py-1.5 bg-primary text-white font-semibold rounded-lg hover:bg-primary-hover shadow-warm transition-colors cursor-pointer text-xs"
+                                    >
+                                        Retry Upload
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}
