@@ -46,12 +46,28 @@ const getResumes = asyncHandler(async (req, res) => {
 // @route   POST /api/resumes
 // @access  Private
 const uploadResume = asyncHandler(async (req, res) => {
-    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+    let uploadedFile = req.file;
+
+    // Support direct JSON base64 fallback for mobile browsers/proxies that drop multipart/form-data
+    if (!uploadedFile && req.body && req.body.fileBase64) {
+        const rawBase64 = String(req.body.fileBase64).replace(/^data:[^;]+;base64,/, '').trim();
+        if (rawBase64) {
+            const buffer = Buffer.from(rawBase64, 'base64');
+            uploadedFile = {
+                buffer,
+                originalname: req.body.fileName || req.body.name || 'resume.pdf',
+                mimetype: req.body.mimeType || 'application/pdf',
+                size: buffer.length
+            };
+        }
+    }
+
+    if (!uploadedFile || !uploadedFile.buffer || uploadedFile.buffer.length === 0) {
         res.status(400);
         throw new Error('Please select a file to upload.');
     }
 
-    if (req.file.size > 15 * 1024 * 1024) {
+    if (uploadedFile.size > 15 * 1024 * 1024) {
         res.status(400);
         throw new Error('File exceeds 10MB limit. Please upload a smaller document.');
     }
@@ -59,9 +75,9 @@ const uploadResume = asyncHandler(async (req, res) => {
     // Inspect file buffer magic bytes:
     // PDF starts with %PDF (0x25, 0x50, 0x44, 0x46)
     // DOCX/ZIP starts with PK (0x50, 0x4B)
-    const isPdfMagic = req.file.buffer.slice(0, 4).toString() === '%PDF';
-    const isDocxMagic = req.file.buffer.slice(0, 2).toString() === 'PK';
-    const originalExt = path.extname(req.file.originalname || '').toLowerCase();
+    const isPdfMagic = uploadedFile.buffer.slice(0, 4).toString() === '%PDF';
+    const isDocxMagic = uploadedFile.buffer.slice(0, 2).toString() === 'PK';
+    const originalExt = path.extname(uploadedFile.originalname || '').toLowerCase();
     const isValidExt = ['.pdf', '.docx', '.doc', '.txt'].includes(originalExt);
 
     if (!isPdfMagic && !isDocxMagic && !isValidExt) {
@@ -69,7 +85,7 @@ const uploadResume = asyncHandler(async (req, res) => {
         throw new Error('Invalid file format. Please upload a valid PDF or Word document (.pdf, .docx, .doc).');
     }
 
-    let cleanFileName = (req.file.originalname || 'resume.pdf')
+    let cleanFileName = (uploadedFile.originalname || 'resume.pdf')
         .replace(/\s+/g, '_')
         .replace(/[^a-zA-Z0-9_.-]/g, '');
 
@@ -80,7 +96,7 @@ const uploadResume = asyncHandler(async (req, res) => {
     let resumeUrl;
 
     // Parse the document content and inspect for structural layout anomalies
-    const parsedDoc = await parseDocument(req.file.buffer, req.file.mimetype, req.file.originalname);
+    const parsedDoc = await parseDocument(uploadedFile.buffer, uploadedFile.mimetype, uploadedFile.originalname);
 
     // Run pure deterministic ATS Resume Health engine
     const atsResult = analyzeResumeDeterministic(
@@ -100,8 +116,8 @@ const uploadResume = asyncHandler(async (req, res) => {
         try {
             const resourceType = 'raw';
             let finalPublicId = cleanFileName;
-            const ext = path.extname(req.file.originalname).toLowerCase();
-            if (!finalPublicId.toLowerCase().endsWith(ext)) {
+            const ext = originalExt || (isPdfMagic ? '.pdf' : isDocxMagic ? '.docx' : '.pdf');
+            if (ext && !finalPublicId.toLowerCase().endsWith(ext)) {
                 finalPublicId += ext;
             }
 
@@ -138,7 +154,7 @@ const uploadResume = asyncHandler(async (req, res) => {
                 });
             };
 
-            const result = await uploadFromBuffer(req.file.buffer);
+            const result = await uploadFromBuffer(uploadedFile.buffer);
 
             resumeUrl = result.secure_url || cloudinary.url(result.public_id, {
                 resource_type: 'raw',
@@ -155,7 +171,7 @@ const uploadResume = asyncHandler(async (req, res) => {
             }
             const uniqueFilename = `${Date.now()}-${cleanFileName}`;
             const localFilePath = path.join(uploadDir, uniqueFilename);
-            fs.writeFileSync(localFilePath, req.file.buffer);
+            fs.writeFileSync(localFilePath, uploadedFile.buffer);
 
             const protocol = req.protocol;
             const host = req.get('host');
@@ -170,7 +186,7 @@ const uploadResume = asyncHandler(async (req, res) => {
         }
         const uniqueFilename = `${Date.now()}-${cleanFileName}`;
         const localFilePath = path.join(uploadDir, uniqueFilename);
-        fs.writeFileSync(localFilePath, req.file.buffer);
+        fs.writeFileSync(localFilePath, uploadedFile.buffer);
 
         const protocol = req.protocol;
         const host = req.get('host');
@@ -179,14 +195,14 @@ const uploadResume = asyncHandler(async (req, res) => {
     }
 
     const { name } = req.body;
-    const sizeInMB = (req.file.size / 1024 / 1024).toFixed(2);
+    const sizeInMB = (uploadedFile.size / 1024 / 1024).toFixed(2);
 
-    console.log(`Deterministic ATS Health Score for ${req.file.originalname}: ${atsResult.healthScore}/100`);
+    console.log(`Deterministic ATS Health Score for ${uploadedFile.originalname}: ${atsResult.healthScore}/100`);
 
     const resume = await Resume.create({
         user: req.user._id,
-        name: name || req.file.originalname,
-        fileName: req.file.originalname,
+        name: name || uploadedFile.originalname,
+        fileName: uploadedFile.originalname,
         size: `${sizeInMB} MB`,
         fileHash: atsResult.fileHash,
         extractedText: parsedDoc.text,

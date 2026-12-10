@@ -12,8 +12,13 @@ const {
 const { protect } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
-// Safe Multer upload wrapper with explicit CORS and client-safe error messages
+// Safe Multer upload wrapper with JSON base64 bypass, explicit CORS, and client-safe error messages
 const handleMulterUpload = (req, res, next) => {
+    const contentType = (req.headers['content-type'] || '').toLowerCase();
+    if (contentType.includes('application/json') || req.is('application/json')) {
+        return next();
+    }
+
     upload.single('resume')(req, res, (err) => {
         if (err) {
             console.error('[ResumeUpload] Multer processing error:', err.message);

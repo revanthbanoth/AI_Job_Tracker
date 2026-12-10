@@ -19,6 +19,7 @@ const Resumes = () => {
     const [loading, setLoading] = useState(true);
     const [selectedResumeForInspect, setSelectedResumeForInspect] = useState(null);
     const fileInputRef = useRef(null);
+    const fileBufferRef = useRef(null);
 
     const [uploading, setUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState(0);
@@ -31,6 +32,7 @@ const Resumes = () => {
         setUploadProgress(0);
         setUploadStage('');
         setSelectedFile(null);
+        fileBufferRef.current = null;
         // Pre-warm backend for fast response
         api.get('/api/health').catch(() => {});
     };
@@ -106,13 +108,37 @@ const Resumes = () => {
         }
     };
 
-    const handleFileSelect = (e) => {
-        const file = e.target.files[0];
+    // Read file into memory immediately so Android content:// handles cannot expire mid-upload
+    const readFileIntoBuffer = (file) => {
+        if (typeof file.arrayBuffer === 'function') {
+            return file.arrayBuffer();
+        }
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error || new Error('Unable to read selected file'));
+            reader.readAsArrayBuffer(file);
+        });
+    };
+
+    const arrayBufferToBase64 = (buffer) => {
+        const bytes = new Uint8Array(buffer);
+        const chunkSize = 0x8000;
+        const parts = [];
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+            parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize)));
+        }
+        return btoa(parts.join(''));
+    };
+
+    const handleFileSelect = async (e) => {
+        const file = e.target.files?.[0];
         if (!file) return;
 
         setUploadError(null);
         setUploadProgress(0);
         setUploadStage('');
+        fileBufferRef.current = null;
 
         // Prevent uploading massive files that exceed Render/Cloudflare upload limits
         if (file.size > 10 * 1024 * 1024) {
@@ -123,6 +149,20 @@ const Resumes = () => {
         }
 
         setSelectedFile(file);
+        e.target.value = '';
+
+        // Snapshot file bytes into RAM right away for mobile reliability
+        try {
+            const buffer = await readFileIntoBuffer(file);
+            fileBufferRef.current = {
+                buffer,
+                name: file.name || 'resume.pdf',
+                type: file.type || 'application/pdf',
+                size: file.size
+            };
+        } catch (readErr) {
+            console.warn('[ResumeUpload] Pre-buffer notice:', readErr?.message);
+        }
     };
 
     const handleUpload = async (e) => {
@@ -136,19 +176,13 @@ const Resumes = () => {
 
         setUploading(true);
         setUploadError(null);
-        setUploadProgress(15);
-        setUploadStage('Uploading document to server...');
+        setUploadProgress(10);
+        setUploadStage('Preparing document...');
 
         const cleanFileName = (selectedFile.name || 'resume.pdf')
             .replace(/\s+/g, '_')
-            .replace(/[^a-zA-Z0-9_.-]/g, '');
-
-        const createFormData = () => {
-            const fd = new FormData();
-            fd.append('resume', selectedFile, cleanFileName || 'resume.pdf');
-            fd.append('name', cleanFileName || 'resume.pdf');
-            return fd;
-        };
+            .replace(/[^a-zA-Z0-9_.-]/g, '') || 'resume.pdf';
+        const mimeType = selectedFile.type || 'application/pdf';
 
         const getAuthToken = () => {
             let token = sessionStorage.getItem('token') || localStorage.getItem('token');
@@ -157,19 +191,58 @@ const Resumes = () => {
                 if (rawUser) {
                     try {
                         token = JSON.parse(rawUser)?.token;
-                    } catch (e) {
-                        console.error('Error parsing token from storage:', e);
+                    } catch (err) {
+                        console.error('Error parsing token from storage:', err);
                     }
                 }
             }
             return token;
         };
 
-        // Dual-engine resilient uploader: Axios with progress -> Native browser fetch fallback
+        const isTransportFailure = (err) => {
+            if (err?.response?.status && err.response.status < 500) {
+                return false;
+            }
+            const msg = String(err?.message || '').toLowerCase();
+            return (
+                !err?.response ||
+                err.response.status >= 500 ||
+                msg.includes('network error') ||
+                msg.includes('failed to fetch') ||
+                msg.includes('load failed') ||
+                msg.includes('networkerror') ||
+                err?.code === 'ERR_NETWORK' ||
+                err?.code === 'ECONNABORTED' ||
+                err?.name === 'TypeError'
+            );
+        };
+
+        // 3-tier resilient uploader:
+        // 1. Axios multipart with in-memory Blob (shows live upload progress)
+        // 2. Native fetch multipart with fresh FormData + in-memory Blob
+        // 3. Direct JSON base64 upload (completely bypasses multipart/form-data on strict mobile proxies)
         const executeUpload = async () => {
+            let buffer = fileBufferRef.current?.buffer;
+            if (!buffer) {
+                buffer = await readFileIntoBuffer(selectedFile);
+                fileBufferRef.current = { buffer, name: cleanFileName, type: mimeType, size: buffer.byteLength };
+            }
+
+            const createFormData = () => {
+                const inMemoryBlob = new Blob([buffer], { type: mimeType });
+                const fd = new FormData();
+                fd.append('resume', inMemoryBlob, cleanFileName);
+                fd.append('name', cleanFileName);
+                return fd;
+            };
+
+            setUploadProgress(15);
+            setUploadStage('Uploading document to server...');
+
+            // Tier 1: Axios multipart
             try {
                 return await api.post(`/api/resumes`, createFormData(), {
-                    timeout: 120000, // 120s timeout for mobile data connections
+                    timeout: 120000,
                     onUploadProgress: (progressEvent) => {
                         if (progressEvent.total) {
                             const percent = Math.min(
@@ -185,17 +258,22 @@ const Resumes = () => {
                         }
                     }
                 });
-            } catch (err) {
-                console.warn('[ResumeUpload] Primary Axios attempt failed, falling back to native browser fetch:', err.message);
+            } catch (tier1Err) {
+                if (!isTransportFailure(tier1Err)) throw tier1Err;
+                console.warn('[ResumeUpload] Tier 1 (Axios multipart) failed:', tier1Err.message);
+            }
+
+            const baseUrl = api.defaults.baseURL || 'https://ai-job-tracker-backend.onrender.com';
+            const token = getAuthToken();
+
+            // Ensure backend container is awake before fallback attempt
+            await api.get('/api/health').catch(() => {});
+
+            // Tier 2: Native fetch multipart
+            try {
+                setUploadProgress(50);
                 setUploadStage('Connecting via direct channel...');
-
-                const baseUrl = api.defaults.baseURL || 'https://ai-job-tracker-backend.onrender.com';
-                const token = getAuthToken();
-                const headers = {};
-                if (token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                }
-
+                const headers = token ? { Authorization: `Bearer ${token}` } : {};
                 const response = await fetch(`${baseUrl}/api/resumes`, {
                     method: 'POST',
                     headers,
@@ -212,7 +290,25 @@ const Resumes = () => {
 
                 const resultData = await response.json();
                 return { data: resultData };
+            } catch (tier2Err) {
+                if (!isTransportFailure(tier2Err)) throw tier2Err;
+                console.warn('[ResumeUpload] Tier 2 (fetch multipart) failed:', tier2Err.message);
             }
+
+            // Tier 3: JSON Base64 fallback (immune to mobile multipart/form-data proxy drops)
+            setUploadProgress(70);
+            setUploadStage('Uploading via JSON fallback...');
+            const fileBase64 = arrayBufferToBase64(buffer);
+            return await api.post(
+                `/api/resumes`,
+                {
+                    name: cleanFileName,
+                    fileName: cleanFileName,
+                    mimeType,
+                    fileBase64
+                },
+                { timeout: 120000 }
+            );
         };
 
         try {
@@ -252,6 +348,7 @@ const Resumes = () => {
             setResumes([newResume, ...resumes]);
             setIsUploadOpen(false);
             setSelectedFile(null);
+            fileBufferRef.current = null;
             setUploadProgress(0);
             setUploadStage('');
             // Open the deterministic inspector automatically for the new resume
@@ -259,10 +356,20 @@ const Resumes = () => {
         } catch (error) {
             console.error('Failed to upload resume', error);
             const serverMsg = error.response?.data?.message || error.response?.data?.error;
-            const isNetworkError = error.message === 'Network Error' || error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED';
-            const displayMsg = serverMsg || (isNetworkError
-                ? 'Mobile connection issue. Your network connection might be slow or dropped packets. Tap "Retry Upload" below.'
-                : error.message) || 'Failed to upload resume. Please ensure your file is a valid PDF or Word document (max 10MB).';
+            const errMsgLower = String(error.message || '').toLowerCase();
+            const isNetworkError =
+                !error.response &&
+                (errMsgLower.includes('network') ||
+                    errMsgLower.includes('failed to fetch') ||
+                    errMsgLower.includes('load failed') ||
+                    error.code === 'ERR_NETWORK' ||
+                    error.code === 'ECONNABORTED');
+            const displayMsg =
+                serverMsg ||
+                (isNetworkError
+                    ? `Mobile connection issue (${error.message || 'timeout'}). Please ensure strong internet and tap "Retry Upload" below.`
+                    : error.message) ||
+                'Failed to upload resume. Please ensure your file is a valid PDF or Word document (max 10MB).';
             setUploadError(displayMsg);
         } finally {
             setUploading(false);
@@ -541,7 +648,7 @@ const Resumes = () => {
                             ref={fileInputRef}
                             onChange={handleFileSelect}
                             className="hidden"
-                            accept=".pdf,.docx,.doc,.txt"
+                            accept=".pdf,.docx,.doc,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                         />
                     </div>
 
