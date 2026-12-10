@@ -129,21 +129,25 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
         <Modal
             isOpen={isOpen}
             onClose={onClose}
+            maxWidth="max-w-2xl"
             title={
-                <div className="flex items-center gap-2">
-                    <span>Deterministic ATS Analysis</span>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-card-subtle text-muted border border-border font-sans font-normal">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0">
+                    <span className="leading-tight">Deterministic ATS Analysis</span>
+                    <span
+                        title={resume.name}
+                        className="inline-block max-w-full sm:max-w-[260px] truncate text-xs px-2.5 py-0.5 rounded-full bg-card-subtle text-muted border border-border font-sans font-normal self-start sm:self-auto"
+                    >
                         {resume.name}
                     </span>
                 </div>
             }
         >
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6">
                 {/* Score Header Card */}
-                <div className="p-5 rounded-2xl bg-card border border-border shadow-warm-sm flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="flex items-center gap-5">
+                <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border shadow-warm-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
+                    <div className="flex items-center gap-4 sm:gap-5 min-w-0 w-full">
                         {/* Animated Circular Progress Gauge */}
-                        <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                        <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
                             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
                                 <circle
                                     cx="50"
@@ -168,7 +172,7 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                 />
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className={`text-2xl font-serif font-bold ${scoreColors.text}`}>
+                                <span className={`text-xl sm:text-2xl font-serif font-bold ${scoreColors.text}`}>
                                     <Counter to={currentScore} />
                                 </span>
                                 <span className="text-[10px] text-muted uppercase font-semibold">
@@ -177,9 +181,9 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                             </div>
                         </div>
 
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h4 className="font-serif font-bold text-lg text-text">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-serif font-bold text-base sm:text-lg text-text">
                                     {activeTab === 'health' && 'Resume Health Score'}
                                     {activeTab === 'match' && (matchScore !== null ? 'Target Job Match Score' : 'Overall ATS Health')}
                                     {activeTab === 'rewrites' && 'AI Action Bullet Suggestions'}
@@ -191,7 +195,7 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                     </span>
                                 )}
                             </div>
-                            <p className="text-xs text-muted mt-1 max-w-md">
+                            <p className="text-xs text-muted mt-1 max-w-md leading-relaxed">
                                 {activeTab === 'health' && 'Calculated by strict deterministic code across 7 ATS criteria. Zero hallucination, 100% reproducible.'}
                                 {activeTab === 'match' && (matchScore !== null
                                     ? `Overall Combined: 30% Health (${healthScore}) + 70% Job Match (${matchScore}%) = ${overallScore}/100.`
@@ -203,57 +207,57 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                     </div>
 
                     {/* Disclaimer Tooltip */}
-                    <div className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card-subtle border border-border text-xs text-muted" title="ATS rules simulate leading enterprise screening filters (Greenhouse, Lever, Workday). Real production ATS parser behaviors vary.">
+                    <div className="w-full md:w-auto shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card-subtle border border-border text-xs text-muted" title="ATS rules simulate leading enterprise screening filters (Greenhouse, Lever, Workday). Real production ATS parser behaviors vary.">
                         <Info size={13} className="text-primary shrink-0" />
                         <span className="font-sans text-[11px]">Estimate based on common ATS rules. Real systems vary.</span>
                     </div>
                 </div>
 
-                {/* Tab Navigation */}
-                <div className="flex border-b border-border text-sm font-medium">
+                {/* Tab Navigation (2x2 clean pill grid on mobile, underline tabs on sm+) */}
+                <div className="grid grid-cols-2 sm:flex gap-1.5 sm:gap-0 border-b border-border pb-2.5 sm:pb-0 text-xs sm:text-sm font-medium">
                     <button
                         onClick={() => setActiveTab('health')}
-                        className={`pb-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`px-2.5 py-2 sm:pb-2.5 sm:px-3 sm:pt-0 rounded-lg sm:rounded-none sm:border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                             activeTab === 'health'
-                                ? 'border-primary text-primary font-semibold'
-                                : 'border-transparent text-muted hover:text-text'
+                                ? 'bg-primary/10 sm:bg-transparent border border-primary/30 sm:border-0 sm:border-b-2 sm:border-primary text-primary font-semibold'
+                                : 'bg-card-subtle/60 sm:bg-transparent border border-transparent text-muted hover:text-text'
                         }`}
                     >
-                        <ShieldCheck size={16} />
-                        <span>Resume Health ({healthScore})</span>
+                        <ShieldCheck size={15} className="shrink-0" />
+                        <span><span className="hidden sm:inline">Resume </span>Health ({healthScore})</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('match')}
-                        className={`pb-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`px-2.5 py-2 sm:pb-2.5 sm:px-3 sm:pt-0 rounded-lg sm:rounded-none sm:border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                             activeTab === 'match'
-                                ? 'border-primary text-primary font-semibold'
-                                : 'border-transparent text-muted hover:text-text'
+                                ? 'bg-primary/10 sm:bg-transparent border border-primary/30 sm:border-0 sm:border-b-2 sm:border-primary text-primary font-semibold'
+                                : 'bg-card-subtle/60 sm:bg-transparent border border-transparent text-muted hover:text-text'
                         }`}
                     >
-                        <Target size={16} />
+                        <Target size={15} className="shrink-0" />
                         <span>Job Match {matchScore !== null ? `(${matchScore}%)` : ''}</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('rewrites')}
-                        className={`pb-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`px-2.5 py-2 sm:pb-2.5 sm:px-3 sm:pt-0 rounded-lg sm:rounded-none sm:border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                             activeTab === 'rewrites'
-                                ? 'border-primary text-primary font-semibold'
-                                : 'border-transparent text-muted hover:text-text'
+                                ? 'bg-primary/10 sm:bg-transparent border border-primary/30 sm:border-0 sm:border-b-2 sm:border-primary text-primary font-semibold'
+                                : 'bg-card-subtle/60 sm:bg-transparent border border-transparent text-muted hover:text-text'
                         }`}
                     >
-                        <Sparkles size={16} />
-                        <span>Fix It Suggestions {bulletFixes.length > 0 ? `(${bulletFixes.length})` : ''}</span>
+                        <Sparkles size={15} className="shrink-0" />
+                        <span>Fix It<span className="hidden sm:inline"> Suggestions</span> {bulletFixes.length > 0 ? `(${bulletFixes.length})` : ''}</span>
                     </button>
                     <button
                         onClick={() => setActiveTab('history')}
-                        className={`pb-2.5 px-3 border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`px-2.5 py-2 sm:pb-2.5 sm:px-3 sm:pt-0 rounded-lg sm:rounded-none sm:border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                             activeTab === 'history'
-                                ? 'border-primary text-primary font-semibold'
-                                : 'border-transparent text-muted hover:text-text'
+                                ? 'bg-primary/10 sm:bg-transparent border border-primary/30 sm:border-0 sm:border-b-2 sm:border-primary text-primary font-semibold'
+                                : 'bg-card-subtle/60 sm:bg-transparent border border-transparent text-muted hover:text-text'
                         }`}
                     >
-                        <Clock size={16} />
-                        <span>Score History</span>
+                        <Clock size={15} className="shrink-0" />
+                        <span><span className="hidden sm:inline">Score </span>History</span>
                     </button>
                 </div>
 
@@ -284,17 +288,17 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                         .filter(d => !d.category.includes('Match') && !d.category.includes('Title') && !d.category.includes('Seniority'))
                                         .map((ded, i) => (
                                             <div key={i} className="p-3 rounded-xl bg-card border border-primary/20 flex items-start justify-between gap-3 text-xs shadow-warm-sm">
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                                                <div className="space-y-1 min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md shrink-0">
                                                             -{ded.pointsDeducted} pts
                                                         </span>
                                                         <span className="font-semibold text-text">{ded.category}</span>
                                                     </div>
-                                                    <p className="text-muted">{ded.reason}</p>
-                                                    <div className="text-primary dark:text-primary font-medium flex items-center gap-1 mt-1">
-                                                        <ArrowRight size={12} />
-                                                        <span><strong>How to fix:</strong> {ded.fix}</span>
+                                                    <p className="text-muted [overflow-wrap:anywhere]">{ded.reason}</p>
+                                                    <div className="text-primary dark:text-primary font-medium flex items-start gap-1.5 mt-1">
+                                                        <ArrowRight size={12} className="shrink-0 mt-0.5" />
+                                                        <span className="[overflow-wrap:anywhere]"><strong>How to fix:</strong> {ded.fix}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -498,7 +502,7 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                     <div key={idx} className="p-4 rounded-xl bg-card border border-border shadow-warm-sm space-y-3">
                                         <div className="space-y-1">
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-muted">Original Bullet</span>
-                                            <p className="text-xs font-mono bg-card-subtle p-2.5 rounded-lg border border-border text-text">
+                                            <p className="text-xs font-mono bg-card-subtle p-2.5 rounded-lg border border-border text-text [overflow-wrap:anywhere]">
                                                 {fix.original}
                                             </p>
                                         </div>
@@ -507,12 +511,12 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                             <span className="text-[10px] font-bold uppercase tracking-wider text-sage flex items-center gap-1">
                                                 <Sparkles size={11} /> Suggested ATS Revision
                                             </span>
-                                            <p className="text-xs p-2.5 rounded-lg bg-sage/10 border border-sage/30 text-text font-medium">
+                                            <p className="text-xs p-2.5 rounded-lg bg-sage/10 border border-sage/30 text-text font-medium [overflow-wrap:anywhere]">
                                                 {fix.suggestion}
                                             </p>
                                         </div>
 
-                                        <div className="flex items-center justify-between pt-1">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                             <span className="text-[11px] text-muted">
                                                 Status: <strong className="capitalize">{fix.status || 'Pending'}</strong>
                                             </span>
@@ -550,9 +554,9 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                 {/* TAB 4: SCORE HISTORY */}
                 {activeTab === 'history' && (
                     <div className="space-y-3">
-                        <div className="flex items-center justify-between text-xs text-muted mb-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted mb-2">
                             <span>Historical deterministic score logs for this resume version</span>
-                            <span>{scoreHistory.length} recorded evaluations</span>
+                            <span className="shrink-0 font-medium">{scoreHistory.length} recorded evaluations</span>
                         </div>
 
                         {scoreHistory.length === 0 ? (
@@ -561,8 +565,8 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                             <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card shadow-warm-sm">
                                 {scoreHistory.map((item, idx) => (
                                     <div key={idx} className="p-3.5 flex items-center justify-between gap-4 text-xs hover:bg-card-subtle/50 transition-colors">
-                                        <div>
-                                            <div className="font-semibold text-text text-sm">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="font-semibold text-text text-sm [overflow-wrap:anywhere]">
                                                 {item.targetRole || 'Initial ATS Health Screen'}
                                             </div>
                                             <div className="text-muted text-[11px] mt-0.5">
@@ -576,7 +580,7 @@ const AtsScoreModal = ({ isOpen, onClose, resume, onScoreUpdated }) => {
                                             </div>
                                         </div>
 
-                                        <div className="text-right">
+                                        <div className="text-right shrink-0">
                                             <span className="font-serif font-bold text-base text-text">
                                                 {item.score}
                                             </span>

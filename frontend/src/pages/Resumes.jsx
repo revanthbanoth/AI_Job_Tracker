@@ -495,29 +495,31 @@ const Resumes = () => {
                                 variants={item}
                                 whileHover={{ y: -2 }}
                                 transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                                className="bg-card border border-border rounded-card p-5 shadow-warm hover:shadow-warm-lg transition-all flex flex-col md:flex-row md:items-center justify-between gap-5"
+                                className="bg-card border border-border rounded-card p-4 sm:p-5 shadow-warm hover:shadow-warm-lg transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5 overflow-hidden"
                             >
-                                <div className="flex items-start gap-4">
-                                    <div className="p-3 bg-terracotta/10 text-primary rounded-xl shrink-0 mt-0.5">
-                                        <FileText size={24} />
+                                <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
+                                    <div className="p-2.5 sm:p-3 bg-terracotta/10 text-primary rounded-xl shrink-0 mt-0.5">
+                                        <FileText size={22} className="sm:w-6 sm:h-6" />
                                     </div>
-                                    <div className="space-y-1.5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <h4 className="text-text font-serif font-semibold text-lg hover:text-primary transition-colors cursor-pointer" onClick={() => setSelectedResumeForInspect(resume)}>
+                                    <div className="space-y-1.5 min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                            <h4
+                                                className="text-text font-serif font-semibold text-base sm:text-lg hover:text-primary transition-colors cursor-pointer [overflow-wrap:anywhere] leading-snug"
+                                                onClick={() => setSelectedResumeForInspect(resume)}
+                                            >
                                                 {resume.name}
                                             </h4>
                                             {resume.fileHash && (
-                                                <span className="font-mono text-[10px] bg-card-subtle border border-border px-1.5 py-0.5 rounded text-muted" title={`SHA-256 Hash: ${resume.fileHash}`}>
+                                                <span className="font-mono text-[10px] bg-card-subtle border border-border px-1.5 py-0.5 rounded text-muted shrink-0" title={`SHA-256 Hash: ${resume.fileHash}`}>
                                                     sha256:{resume.fileHash.slice(0, 8)}…
                                                 </span>
                                             )}
                                         </div>
 
-                                        <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-muted">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs sm:text-sm text-muted">
                                             <span className="font-mono">{resume.size}</span>
                                             <span>•</span>
                                             <span>Uploaded {resume.uploadDate}</span>
-                                            <span>•</span>
                                             <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs font-medium ${scoreTone.color}`}>
                                                 <CheckCircle2 size={12} />
                                                 {scoreTone.label}
@@ -550,8 +552,8 @@ const Resumes = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center justify-between md:justify-end gap-5 pt-3 md:pt-0 border-t md:border-t-0 border-border">
-                                    <div className="text-left md:text-right cursor-pointer" onClick={() => setSelectedResumeForInspect(resume)}>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between md:justify-end gap-3 sm:gap-5 pt-3 md:pt-0 border-t md:border-t-0 border-border shrink-0">
+                                    <div className="flex items-center justify-between sm:block text-left md:text-right cursor-pointer" onClick={() => setSelectedResumeForInspect(resume)}>
                                         <div className="text-xs text-muted mb-0.5 font-medium flex items-center md:justify-end gap-1">
                                             <span>Deterministic ATS Score</span>
                                             <Info size={11} />
@@ -576,14 +578,14 @@ const Resumes = () => {
 
                                     <div className="hidden md:block h-8 w-px bg-border" />
 
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
                                         {/* Inspect ATS Breakdown Button */}
                                         <button
                                             onClick={() => setSelectedResumeForInspect(resume)}
-                                            className="px-3.5 py-2 bg-primary/10 hover:bg-primary text-primary hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-warm-sm"
+                                            className="flex-1 sm:flex-initial justify-center whitespace-nowrap px-3.5 py-2 bg-primary/10 hover:bg-primary text-primary hover:text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-warm-sm"
                                             title="View transparent point breakdown, deductions, and keyword match"
                                         >
-                                            <Sparkles size={14} />
+                                            <Sparkles size={14} className="shrink-0" />
                                             <span>Inspect ATS</span>
                                         </button>
 
@@ -593,21 +595,21 @@ const Resumes = () => {
                                                 onClick={(e) => handleOpenFile(e, resume)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="px-3 py-2 bg-card-subtle hover:bg-card text-text border border-border rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                                className="whitespace-nowrap shrink-0 px-3 py-2 bg-card-subtle hover:bg-card text-text border border-border rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1 cursor-pointer"
                                                 title="View or download resume file"
                                             >
                                                 <span>File</span>
                                                 <ArrowUpRight size={13} />
                                             </a>
                                         ) : (
-                                            <span className="text-xs text-muted italic px-2">Unavailable</span>
+                                            <span className="text-xs text-muted italic px-2 shrink-0">Unavailable</span>
                                         )}
 
                                         <button
                                             onClick={() => handleDelete(resume.id || resume._id)}
                                             aria-label="Delete resume"
                                             title="Delete resume"
-                                            className="p-2 text-muted hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                                            className="shrink-0 p-2 text-muted hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
                                         >
                                             <Trash2 size={16} />
                                         </button>
