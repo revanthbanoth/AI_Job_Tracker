@@ -17,14 +17,27 @@ const sendEmail = async ({ to, subject, html, text, attachments }) => {
         try {
             const cleanUrl = process.env.GOOGLE_SCRIPT_URL.trim();
             const recipientEmail = Array.isArray(to) ? to[0] : to;
+            const senderEmail = (process.env.EMAIL_USER || 'jobtrackerai.in@gmail.com').trim();
 
             const payload = {
                 to: recipientEmail,
                 subject,
                 html,
                 text,
-                from: process.env.EMAIL_USER || 'jobtrackerai.in@gmail.com'
+                from: senderEmail,
+                senderName: 'JobTracker',
+                replyTo: senderEmail,
             };
+
+            if (attachments && Array.isArray(attachments) && attachments.length > 0) {
+                payload.attachments = attachments.map(att => ({
+                    filename: att.filename,
+                    content: Buffer.isBuffer(att.content)
+                        ? att.content.toString('utf-8')
+                        : String(att.content),
+                    mimeType: att.contentType || 'text/calendar'
+                }));
+            }
 
             const response = await axios.post(cleanUrl, payload, {
                 headers: { 'Content-Type': 'application/json' },
@@ -39,7 +52,7 @@ const sendEmail = async ({ to, subject, html, text, attachments }) => {
                 success: true,
                 messageId: `gas_${Date.now()}`,
                 provider: 'google-script',
-                sender: process.env.EMAIL_USER || 'jobtrackerai.in@gmail.com'
+                sender: senderEmail
             };
         } catch (gasErr) {
             console.error('[sendEmail Google Script Notice]:', gasErr.message);
@@ -115,6 +128,7 @@ const sendEmail = async ({ to, subject, html, text, attachments }) => {
 
             const payload = {
                 sender: { name: senderName, email: senderEmail },
+                replyTo: { name: senderName, email: senderEmail },
                 to: [{ email: to }],
                 subject,
                 htmlContent: html,
@@ -243,6 +257,7 @@ const sendEmail = async ({ to, subject, html, text, attachments }) => {
 
     const mailOptions = {
         from: fromAddress,
+        replyTo: cleanUser || undefined,
         to,
         subject,
         text,

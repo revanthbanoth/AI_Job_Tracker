@@ -57,13 +57,14 @@ const renderEmailLayout = ({
 }) => {
     const clientUrl = getFrontendUrl();
     const preferencesUrl = `${clientUrl}/settings?tab=notifications${unsubscribeToken ? `&token=${unsubscribeToken}` : ''}`;
-    const unsubscribeUrl = `${clientUrl}/unsubscribe?token=${unsubscribeToken || 'all'}`;
+    const unsubscribeUrl = `${clientUrl}/settings?tab=notifications&action=unsubscribe${unsubscribeToken ? `&token=${unsubscribeToken}` : ''}`;
+    const preheaderText = (bodyText || title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
     // Action buttons HTML
     let buttonsHtml = '';
     if (buttonText && buttonUrl) {
         buttonsHtml += `
-            <a href="${buttonUrl}" target="_blank" style="display: inline-block; background-color: #D4663A; color: #FFFFFF; font-family: Arial, sans-serif; font-size: 14px; font-weight: 600; line-height: 1; text-decoration: none; padding: 14px 28px; border-radius: 8px; margin: 6px 8px 6px 0; text-align: center; box-shadow: 0 3px 8px rgba(212, 102, 58, 0.25);">
+            <a href="${buttonUrl}" target="_blank" style="display: inline-block; background-color: #D4663A; color: #FFFFFF; font-family: Arial, sans-serif; font-size: 14px; font-weight: 600; line-height: 1; text-decoration: none; padding: 14px 28px; border-radius: 8px; margin: 6px 8px 6px 0; text-align: center;">
                 ${escapeHtml(buttonText)} &rarr;
             </a>
         `;
@@ -128,11 +129,14 @@ const renderEmailLayout = ({
     </style>
 </head>
 <body style="margin: 0; padding: 0; background-color: #FAF6F0; font-family: Arial, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, sans-serif; color: #1F1B16;">
+    <div style="display: none; font-size: 1px; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
+        ${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+    </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAF6F0; width: 100%; table-layout: fixed;">
         <tr>
             <td align="center" style="padding: 36px 16px;" class="email-container">
                 <!-- Main Card -->
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #EFEAE4; border-top: 4px solid #D4663A; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(31, 27, 22, 0.05);" class="email-card">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #EFEAE4; border-top: 4px solid #D4663A; border-radius: 12px; overflow: hidden;" class="email-card">
                     <!-- Brand Header -->
                     <tr>
                         <td style="padding: 28px 32px 20px 32px; text-align: left; border-bottom: 1px solid #FAF6F0;">
@@ -176,9 +180,15 @@ const renderEmailLayout = ({
                             <p style="margin: 0 0 6px 0; font-weight: 600; letter-spacing: 0.2px;">
                                 JobTracker &bull; Thoughtful Careers
                             </p>
+                            ${!isSecurityEmail ? `
                             <p style="margin: 0; color: #8C827A;">
                                 <a href="${preferencesUrl}" style="color: #8C827A; text-decoration: underline;">Manage email preferences</a>${unsubscribeLinkHtml}
                             </p>
+                            ` : `
+                            <p style="margin: 0; color: #8C827A;">
+                                Automated account security notification from JobTracker.
+                            </p>
+                            `}
                         </td>
                     </tr>
                 </table>
